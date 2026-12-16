@@ -1,0 +1,100 @@
+# ==============================================================================
+# Alert Rules for American Options AI Lab
+# ==============================================================================
+
+groups:
+  - name: ai_lab_alerts
+    rules:
+      # High API latency
+      - alert: HighAPILatency
+        expr: histogram_quantile(0.95, rate(ai_lab_pricing_latency_seconds_bucket[5m])) > 1.0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API latency detected"
+          description: "95th percentile latency is {{ $value }}s (> 1s threshold)"
+
+      # Critical API latency
+      - alert: CriticalAPILatency
+        expr: histogram_quantile(0.95, rate(ai_lab_pricing_latency_seconds_bucket[5m])) > 5.0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical API latency"
+          description: "95th percentile latency is {{ $value }}s (> 5s threshold)"
+
+      # High error rate
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(ai_lab_pricing_requests_total{status="error"}[5m])) / 
+          sum(rate(ai_lab_pricing_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on pricing API"
+          description: "Error rate is {{ $value | humanizePercentage }} (> 5%)"
+
+      # Service down
+      - alert: BackendDown
+        expr: up{job="ai-lab-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend instance is down"
+          description: "Backend instance {{ $labels.instance }} has been down for more than 1 minute"
+
+      # Low cache hit rate
+      - alert: LowCacheHitRate
+        expr: |
+          sum(rate(ai_lab_cache_hits_total[10m])) / 
+          (sum(rate(ai_lab_cache_hits_total[10m])) + sum(rate(ai_lab_cache_misses_total[10m]))) < 0.3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low cache hit rate"
+          description: "Cache hit rate is {{ $value | humanizePercentage }} (< 30%)"
+
+      # Stale live data
+      - alert: StaleLiveData
+        expr: ai_lab_live_data_age_seconds > 300
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Live market data is stale"
+          description: "Data age is {{ $value }}s (> 5 minutes)"
+
+      # High memory usage
+      - alert: HighMemoryUsage
+        expr: ai_lab_memory_usage_mb > 2000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is {{ $value }}MB (> 2GB)"
+
+      # Too many active requests
+      - alert: TooManyActiveRequests
+        expr: sum(ai_lab_active_requests) > 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Too many concurrent requests"
+          description: "{{ $value }} active requests (> 100)"
+
+      # Redis down
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis is down"
+          description: "Redis instance has been down for more than 1 minute"
