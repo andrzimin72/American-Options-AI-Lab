@@ -15,66 +15,195 @@ This script demonstrates:
   6. Transformer Path-Dependency (Lookback Option)
   7. POMDP Regime-Switching (Hidden Markov Model)
   8. Generative AI (Diffusion Model Sampling)
+  9. Live Market Pipeline
+  10. API Health Check
 
 Usage:
     python demo.py
     python demo.py --quick          # Skip slow demos
     python demo.py --output-dir ./demo_outputs
+    python demo.py --skip 5 7 8     # Skip specific demos
+    python demo.py --list           # List available demos
 
-Author: Sara
-Version: 4.0.0
+Author: Andre Zimin
+Version: 5.2.0
+License: Apache-2.0
 ======================================================================
 """
 
 import os
 import sys
 import time
+import json
 import argparse
+import logging
+import warnings
 import numpy as np
 import matplotlib.pyplot as plt
 from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional, Any
 
-# ======================================================================
-# Configuration
-# ======================================================================
-def parse_args():
-    parser = argparse.ArgumentParser(description="American Options AI Lab Demo")
-    parser.add_argument("--quick", action="store_true", help="Skip slow demos")
-    parser.add_argument("--output-dir", type=str, default="./demo_outputs",
-                        help="Directory for generated outputs")
+# Suppress warnings for cleaner output
+warnings.filterwarnings("ignore", category=UserWarning)
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    datefmt='%H:%M:%S'
+)
+logger = logging.getLogger(__name__)
+
+# ==============================================================================
+# Configuration & Constants
+# ==============================================================================
+VERSION = "5.2.0"
+PROJECT_NAME = "American Options AI Lab"
+
+# Demo registry
+DEMOS = {
+    1: "Classical MDP Pricing",
+    2: "Benchmark Validation",
+    3: "Greeks Computation",
+    4: "Implied Volatility Calibration",
+    5: "Deep RL Environment (Friction-Aware)",
+    6: "Transformer Path-Dependency",
+    7: "POMDP Regime-Switching",
+    8: "Generative AI (Diffusion Model)",
+    9: "Live Market Pipeline",
+    10: "API Health Check",
+}
+
+# Matplotlib style for consistent visuals
+plt.style.use('seaborn-v0_8-darkgrid')
+COLORS = {
+    'primary': '#1f77b4',
+    'secondary': '#9467bd',
+    'accent': '#d62728',
+    'success': '#2ca02c',
+    'warning': '#ff7f0e',
+    'background': '#f8f9fa',
+}
+
+# ==============================================================================
+# Command-Line Arguments
+# ==============================================================================
+def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description="American Options AI Lab - Master Demonstration",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python demo.py                    # Run all demos
+  python demo.py --quick            # Run with reduced episode counts
+  python demo.py --skip 5 7 8       # Skip specific demos
+  python demo.py --output-dir ./out # Custom output directory
+  python demo.py --list             # List available demos
+        """
+    )
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Run with reduced episode counts (faster)"
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default="./demo_outputs",
+        help="Directory for generated outputs (default: ./demo_outputs)"
+    )
+    parser.add_argument(
+        "--skip",
+        type=int,
+        nargs="+",
+        default=[],
+        help="Demo numbers to skip (e.g., --skip 5 7 8)"
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="List available demos and exit"
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose output"
+    )
     return parser.parse_args()
 
-def setup_output_dir(output_dir):
-    """Create output directory with timestamp."""
+# ==============================================================================
+# Utility Functions
+# ==============================================================================
+def setup_output_dir(output_dir: str) -> Path:
+    """Create timestamped output directory."""
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    full_path = os.path.join(output_dir, f"demo_{timestamp}")
-    os.makedirs(full_path, exist_ok=True)
+    full_path = Path(output_dir) / f"demo_{timestamp}"
+    full_path.mkdir(parents=True, exist_ok=True)
     return full_path
 
-def print_header(title, emoji="🏛️"):
+def print_banner():
+    """Print the main banner."""
+    banner = f"""
+╔════════════════════════════════════════════════════════════════════════════╗
+║                                                                            ║
+║         🏛️   {PROJECT_NAME.upper()}   🏛️
+║                                                                            ║
+║         Version {VERSION} - Master Demonstration                           ║
+║         A comprehensive tour through 10 demonstrations                     ║
+║                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+    """
+    print(banner)
+
+def print_header(demo_num: int, title: str, emoji: str = "🏛️"):
     """Print a beautiful section header."""
     print("\n" + "=" * 80)
-    print(f"{emoji}  {title}")
+    print(f"  {emoji}  DEMO {demo_num}: {title}")
     print("=" * 80)
 
-def print_subheader(title):
+def print_subheader(title: str):
     """Print a subsection header."""
     print(f"\n{'─' * 40}")
     print(f"  {title}")
     print(f"{'─' * 40}")
 
-def print_metric(name, value, unit=""):
+def print_metric(name: str, value: Any, unit: str = ""):
     """Print a formatted metric."""
-    print(f"  • {name:<25}: {value}{unit}")
+    print(f"  • {name:<30}: {value}{unit}")
 
-# ======================================================================
+def print_success(message: str):
+    """Print a success message."""
+    print(f"\n  ✅ {message}")
+
+def print_warning(message: str):
+    """Print a warning message."""
+    print(f"\n  ⚠️  {message}")
+
+def print_error(message: str):
+    """Print an error message."""
+    print(f"\n  ❌ {message}")
+
+def safe_import(module_path: str, class_name: str) -> Optional[Any]:
+    """Safely import a class, returning None on failure."""
+    try:
+        module = __import__(module_path, fromlist=[class_name])
+        return getattr(module, class_name)
+    except (ImportError, AttributeError) as e:
+        logger.debug(f"Could not import {class_name} from {module_path}: {e}")
+        return None
+
+# ==============================================================================
 # DEMO 1: Classical MDP Pricing
-# ======================================================================
-def demo_classical_mdp(output_dir):
-    print_header("DEMO 1: Classical MDP Pricing", "🧮")
+# ==============================================================================
+def demo_1_classical_mdp(output_dir: Path) -> Dict:
+    """Demo 1: Classical MDP Pricing with 1D and 2D solvers."""
+    print_header(1, "Classical MDP Pricing", "🧮")
     print("Pricing an American Put option using the 1D MDP solver with reflecting boundaries.")
     
-    from traditional_mdp.pricers import american_option_mdp
+    from traditional_mdp.pricers import american_option_mdp, american_option_mdp_stoch_vol
     
     # Parameters
     params = {
@@ -87,13 +216,34 @@ def demo_classical_mdp(output_dir):
     result = american_option_mdp(**params)
     elapsed = (time.perf_counter() - start) * 1000
     
-    print_subheader("Results")
+    print_subheader("1D MDP Results")
     print_metric("Option Price", f"${result['price']:.4f}")
     print_metric("Computation Time", f"{elapsed:.2f}", " ms")
     print_metric("Grid States", f"{len(result['grid'])}")
     print_metric("Time Steps", f"{result['V'].shape[1]}")
     
-    # Visualize
+    # Try 2D Heston (stochastic volatility)
+    print_subheader("2D Heston Stochastic Volatility")
+    try:
+        heston_params = {
+            "S0": 100.0, "K": 100.0, "T": 1.0,
+            "r": 0.05, "q": 0.02,
+            "v0": 0.04, "kappa": 2.0, "theta": 0.04, "xi": 0.3, "rho": -0.5,
+            "N_steps": 30, "option_type": "put",
+            "N_S": 25, "N_v": 15
+        }
+        start = time.perf_counter()
+        heston_result = american_option_mdp_stoch_vol(**heston_params)
+        heston_elapsed = (time.perf_counter() - start) * 1000
+        
+        print_metric("Heston Price", f"${heston_result['price']:.4f}")
+        print_metric("Computation Time", f"{heston_elapsed:.2f}", " ms")
+        print_metric("State Space Size", f"{len(heston_result['states'])}")
+    except Exception as e:
+        print_warning(f"2D Heston skipped: {e}")
+        heston_result = None
+    
+    # Visualization
     fig, axes = plt.subplots(1, 3, figsize=(15, 4))
     
     # Plot 1: Value Function at t=0
@@ -119,7 +269,8 @@ def demo_classical_mdp(output_dir):
             boundary.append(grid[idx])
             times.append(T - t * dt)
     
-    axes[1].plot(times, boundary, 'o-', color='red', linewidth=2, markersize=5)
+    if times:
+        axes[1].plot(times, boundary, 'o-', color='red', linewidth=2, markersize=5)
     axes[1].axhline(y=params['K'], color='gray', linestyle='--', alpha=0.7)
     axes[1].set_xlabel("Time to Maturity (Years)")
     axes[1].set_ylabel("Stock Price ($)")
@@ -136,17 +287,22 @@ def demo_classical_mdp(output_dir):
     plt.colorbar(im, ax=axes[2], label="Action")
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "01_classical_mdp.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "01_classical_mdp.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 01_classical_mdp.png")
+    print_success("Saved: 01_classical_mdp.png")
     
-    return result
+    return {
+        "price": result['price'],
+        "computation_time_ms": elapsed,
+        "heston_price": heston_result['price'] if heston_result else None,
+    }
 
-# ======================================================================
+# ==============================================================================
 # DEMO 2: Benchmark Validation
-# ======================================================================
-def demo_benchmarks(output_dir):
-    print_header("DEMO 2: Benchmark Validation", "🎯")
+# ==============================================================================
+def demo_2_benchmarks(output_dir: Path) -> Dict:
+    """Demo 2: Validate MDP against ground-truth benchmarks."""
+    print_header(2, "Benchmark Validation", "🎯")
     print("Validating MDP against Binomial, Trinomial, and LSM Monte Carlo ground truths.")
     
     from traditional_mdp.benchmarks import binomial_american, trinomial_american, lsm_american
@@ -199,10 +355,11 @@ def demo_benchmarks(output_dir):
     fig, ax = plt.subplots(figsize=(10, 5))
     methods = list(results.keys())
     prices = [results[m]['price'] for m in methods]
-    colors = ['blue', 'green', 'purple', 'orange']
+    colors = [COLORS['primary'], COLORS['success'], COLORS['secondary'], COLORS['warning']]
     
     bars = ax.bar(methods, prices, color=colors, alpha=0.7, edgecolor='black')
-    ax.axhline(y=binom_truth, color='red', linestyle='--', linewidth=2, label=f'Binomial Truth: ${binom_truth:.4f}')
+    ax.axhline(y=binom_truth, color='red', linestyle='--', linewidth=2, 
+               label=f'Binomial Truth: ${binom_truth:.4f}')
     ax.set_ylabel("Option Price ($)")
     ax.set_title("Benchmark Comparison: All Methods vs Binomial Ground Truth")
     ax.legend()
@@ -213,30 +370,42 @@ def demo_benchmarks(output_dir):
                 f'${price:.4f}', ha='center', va='bottom', fontweight='bold')
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "02_benchmarks.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "02_benchmarks.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 02_benchmarks.png")
+    print_success("Saved: 02_benchmarks.png")
     
-    return results
+    return {
+        "prices": {k: v['price'] for k, v in results.items()},
+        "times_ms": {k: v['time_ms'] for k, v in results.items()},
+    }
 
-# ======================================================================
+# ==============================================================================
 # DEMO 3: Greeks Computation
-# ======================================================================
-def demo_greeks(output_dir, mdp_result):
-    print_header("DEMO 3: Greeks Computation", "📊")
-    print("Computing Delta, Gamma, and Theta using the MDP value function.")
+# ==============================================================================
+def demo_3_greeks(output_dir: Path, mdp_result: Dict = None) -> Dict:
+    """Demo 3: Compute Greeks using Bump & Reprice method."""
+    print_header(3, "Greeks Computation", "📊")
+    print("Computing Delta, Gamma, and Theta using the Bump & Reprice method.")
     
+    from traditional_mdp.pricers import american_option_mdp
     from traditional_mdp.utils import compute_greeks_mdp
     
     S0 = 100.0
-    greeks = compute_greeks_mdp(mdp_result, S0)
+    params = {
+        "S0": S0, "K": 100.0, "T": 1.0,
+        "r": 0.05, "q": 0.02, "sigma": 0.20,
+        "N_steps": 50, "option_type": "put", "N_states": 200
+    }
+    
+    result = american_option_mdp(**params)
+    greeks = compute_greeks_mdp(result, S0)
     
     print_subheader("Greeks at S0 = $100")
     print_metric("Price", f"${greeks['price']:.4f}")
     print_metric("Delta (Δ)", f"{greeks['delta']:.4f}")
     print_metric("Gamma (Γ)", f"{greeks['gamma']:.6f}")
+    print_metric("Theta (Θ)", f"{greeks['theta']:.4f}")
     
-    # Interpretation
     print("\n  💡 Interpretation:")
     print(f"     • Delta = {greeks['delta']:.4f}: For every $1 increase in stock price,")
     print(f"       the option value changes by ${greeks['delta']:.4f}")
@@ -249,7 +418,7 @@ def demo_greeks(output_dir, mdp_result):
     deltas, gammas, prices = [], [], []
     
     for S in S_range:
-        g = compute_greeks_mdp(mdp_result, S)
+        g = compute_greeks_mdp(result, S)
         deltas.append(g['delta'])
         gammas.append(g['gamma'])
         prices.append(g['price'])
@@ -269,7 +438,7 @@ def demo_greeks(output_dir, mdp_result):
     axes[1].set_title("Delta vs Stock Price")
     axes[1].grid(True, alpha=0.3)
     
-    axes[2].plot(S_range, gammas, 'purple', linewidth=2)
+    axes[2].plot(S_range, gammas, color='purple', linewidth=2)
     axes[2].axvline(x=100, color='red', linestyle='--', alpha=0.7)
     axes[2].set_xlabel("Stock Price ($)")
     axes[2].set_ylabel("Gamma")
@@ -277,15 +446,23 @@ def demo_greeks(output_dir, mdp_result):
     axes[2].grid(True, alpha=0.3)
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "03_greeks.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "03_greeks.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 03_greeks.png")
+    print_success("Saved: 03_greeks.png")
+    
+    return {
+        "delta": greeks['delta'],
+        "gamma": greeks['gamma'],
+        "theta": greeks['theta'],
+        "price": greeks['price'],
+    }
 
-# ======================================================================
+# ==============================================================================
 # DEMO 4: Implied Volatility Calibration
-# ======================================================================
-def demo_calibration(output_dir):
-    print_header("DEMO 4: Implied Volatility Calibration", "🎚️")
+# ==============================================================================
+def demo_4_calibration(output_dir: Path) -> Dict:
+    """Demo 4: Calibrate implied volatility to a market price."""
+    print_header(4, "Implied Volatility Calibration", "🎚️")
     print("Calibrating implied volatility to match a hypothetical market price.")
     
     from traditional_mdp.utils import calibrate_implied_volatility
@@ -323,9 +500,12 @@ def demo_calibration(output_dir):
         prices.append(res['price'])
     
     ax.plot(sigmas * 100, prices, 'b-', linewidth=2, label='MDP Price Curve')
-    ax.axhline(y=market_price, color='red', linestyle='--', linewidth=2, label=f'Market Price: ${market_price:.2f}')
-    ax.axvline(x=sigma_imp*100, color='green', linestyle='--', linewidth=2, label=f'Implied σ: {sigma_imp*100:.2f}%')
-    ax.scatter([sigma_imp*100], [model_price], color='purple', s=200, zorder=5, edgecolor='black', label='Calibration Point')
+    ax.axhline(y=market_price, color='red', linestyle='--', linewidth=2, 
+               label=f'Market Price: ${market_price:.2f}')
+    ax.axvline(x=sigma_imp*100, color='green', linestyle='--', linewidth=2, 
+               label=f'Implied σ: {sigma_imp*100:.2f}%')
+    ax.scatter([sigma_imp*100], [model_price], color='purple', s=200, zorder=5, 
+               edgecolor='black', label='Calibration Point')
     
     ax.set_xlabel("Volatility (%)")
     ax.set_ylabel("Option Price ($)")
@@ -334,22 +514,30 @@ def demo_calibration(output_dir):
     ax.grid(True, alpha=0.3)
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "04_calibration.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "04_calibration.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 04_calibration.png")
+    print_success("Saved: 04_calibration.png")
+    
+    return {
+        "implied_vol": sigma_imp,
+        "model_price": model_price,
+        "market_price": market_price,
+        "calibration_time_ms": elapsed,
+    }
 
-# ======================================================================
+# ==============================================================================
 # DEMO 5: Deep RL Environment (Friction-Aware)
-# ======================================================================
-def demo_rl_environment(output_dir, quick_mode=False):
-    print_header("DEMO 5: Deep RL Environment (Friction-Aware)", "🧠")
+# ==============================================================================
+def demo_5_rl_environment(output_dir: Path, quick_mode: bool = False) -> Dict:
+    """Demo 5: Demonstrate friction-aware RL environment."""
+    print_header(5, "Deep RL Environment (Friction-Aware)", "🧠")
     print("Demonstrating the friction-aware Gymnasium environment with transaction costs.")
     
     try:
         from deep_rl_standard.option_env import AmericanOptionEnv
     except ImportError as e:
-        print(f"  ⚠️  Skipping: {e}")
-        return
+        print_warning(f"Skipping: {e}")
+        return {"status": "skipped", "reason": str(e)}
     
     # Frictionless vs Friction-Aware comparison
     envs = {
@@ -363,7 +551,7 @@ def demo_rl_environment(output_dir, quick_mode=False):
         )
     }
     
-    n_episodes = 100 if quick_mode else 500
+    n_episodes = 50 if quick_mode else 200
     
     print_subheader(f"Simulating {n_episodes} episodes per environment")
     print(f"  Frictions: 10 bps transaction cost + 5 bps slippage + $0.50 fixed fee\n")
@@ -396,7 +584,8 @@ def demo_rl_environment(output_dir, quick_mode=False):
             'mean': np.mean(payoffs),
             'std': np.std(payoffs),
             'min': np.min(payoffs),
-            'max': np.max(payoffs)
+            'max': np.max(payoffs),
+            'payoffs': payoffs,
         }
         
         print(f"  {name}:")
@@ -405,7 +594,7 @@ def demo_rl_environment(output_dir, quick_mode=False):
         print()
     
     # Impact of frictions
-    impact = (results['Frictionless']['mean'] - results['With Frictions']['mean'])
+    impact = results['Frictionless']['mean'] - results['With Frictions']['mean']
     impact_pct = impact / results['Frictionless']['mean'] * 100
     
     print_subheader("Impact of Market Frictions")
@@ -418,26 +607,8 @@ def demo_rl_environment(output_dir, quick_mode=False):
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
     
     # Plot 1: Distribution of payoffs
-    for name, env in envs.items():
-        payoffs = []
-        for _ in range(n_episodes):
-            obs, _ = env.reset(seed=42)
-            done = False
-            total_reward = 0.0
-            discount = 1.0
-            while not done:
-                intrinsic = max(100 - env.S, 0)
-                if intrinsic > 5 or env.t >= env.T - 1e-9:
-                    action = 1
-                else:
-                    action = 0
-                obs, reward, terminated, truncated, info = env.step(action)
-                done = terminated or truncated
-                total_reward += discount * reward
-                discount *= np.exp(-env.r * env.dt)
-            payoffs.append(total_reward)
-        
-        axes[0].hist(payoffs, bins=30, alpha=0.6, label=name, edgecolor='black')
+    for name, data in results.items():
+        axes[0].hist(data['payoffs'], bins=30, alpha=0.6, label=name, edgecolor='black')
     
     axes[0].set_xlabel("Episode Payoff ($)")
     axes[0].set_ylabel("Frequency")
@@ -464,7 +635,8 @@ def demo_rl_environment(output_dir, quick_mode=False):
     
     axes[1].plot(times, prices, 'b-', linewidth=2)
     axes[1].axhline(y=100, color='gray', linestyle='--', alpha=0.7, label='Strike (K=100)')
-    axes[1].scatter([times[-1]], [prices[-1]], color='red', s=100, zorder=5, label=f'Exercise @ ${prices[-1]:.2f}')
+    axes[1].scatter([times[-1]], [prices[-1]], color='red', s=100, zorder=5, 
+                    label=f'Exercise @ ${prices[-1]:.2f}')
     axes[1].set_xlabel("Time (Years)")
     axes[1].set_ylabel("Stock Price ($)")
     axes[1].set_title("Example Price Path with Exercise Point")
@@ -472,22 +644,29 @@ def demo_rl_environment(output_dir, quick_mode=False):
     axes[1].grid(True, alpha=0.3)
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "05_rl_environment.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "05_rl_environment.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 05_rl_environment.png")
+    print_success("Saved: 05_rl_environment.png")
+    
+    return {
+        "frictionless_mean": results['Frictionless']['mean'],
+        "friction_aware_mean": results['With Frictions']['mean'],
+        "impact_pct": impact_pct,
+    }
 
-# ======================================================================
+# ==============================================================================
 # DEMO 6: Transformer for Path-Dependency
-# ======================================================================
-def demo_transformer(output_dir):
-    print_header("DEMO 6: Transformer for Path-Dependency", "🤖")
+# ==============================================================================
+def demo_6_transformer(output_dir: Path) -> Dict:
+    """Demo 6: Demonstrate Transformer-based path-dependent pricing."""
+    print_header(6, "Transformer for Path-Dependency", "🤖")
     print("Demonstrating the sequence-based environment for Lookback options.")
     
     try:
         from deep_rl_transformer.lookback_env import LookbackOptionEnv
     except ImportError as e:
-        print(f"  ⚠️  Skipping: {e}")
-        return
+        print_warning(f"Skipping: {e}")
+        return {"status": "skipped", "reason": str(e)}
     
     env = LookbackOptionEnv(S0=100, T=1.0, N_steps=50, window_size=10)
     
@@ -505,7 +684,6 @@ def demo_transformer(output_dir):
     done = False
     
     while not done:
-        # Random policy for demonstration
         action = 0  # Always hold
         obs, reward, terminated, truncated, _ = env.step(action)
         done = terminated or truncated
@@ -550,22 +728,29 @@ def demo_transformer(output_dir):
     plt.colorbar(im, ax=axes[1])
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "06_transformer.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "06_transformer.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 06_transformer.png")
+    print_success("Saved: 06_transformer.png")
+    
+    return {
+        "final_payoff": final_reward,
+        "historical_max": max(prices),
+        "final_price": prices[-1],
+    }
 
-# ======================================================================
+# ==============================================================================
 # DEMO 7: POMDP Regime-Switching
-# ======================================================================
-def demo_pomdp(output_dir):
-    print_header("DEMO 7: POMDP Regime-Switching", "🎭")
+# ==============================================================================
+def demo_7_pomdp(output_dir: Path) -> Dict:
+    """Demo 7: Demonstrate Hidden Markov Model regime-switching."""
+    print_header(7, "POMDP Regime-Switching", "🎭")
     print("Demonstrating the Hidden Markov Model environment.")
     
     try:
         from deep_rl_pomdp.regime_switching_env import RegimeSwitchingEnv
     except ImportError as e:
-        print(f"  ⚠️  Skipping: {e}")
-        return
+        print_warning(f"Skipping: {e}")
+        return {"status": "skipped", "reason": str(e)}
     
     env = RegimeSwitchingEnv(
         S0=100, K=100, T=1.0, N_steps=50, window_size=10,
@@ -625,7 +810,7 @@ def demo_pomdp(output_dir):
         axes[1].axvspan(time_axis[i], time_axis[min(i+1, len(time_axis)-1)],
                         color=regime_colors[i], alpha=0.3)
     
-    axes[1].plot(time_axis, [r for r in regimes] + [regimes[-1]], 'k-', linewidth=2)
+    axes[1].plot(time_axis, regimes + [regimes[-1]], 'k-', linewidth=2)
     axes[1].set_xlabel("Time (Years)")
     axes[1].set_ylabel("Hidden Regime")
     axes[1].set_yticks([0, 1])
@@ -634,34 +819,40 @@ def demo_pomdp(output_dir):
     axes[1].grid(True, alpha=0.3)
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "07_pomdp.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "07_pomdp.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 07_pomdp.png")
+    print_success("Saved: 07_pomdp.png")
+    
+    return {
+        "num_regime_transitions": sum(1 for i in range(len(regimes)-1) if regimes[i] != regimes[i+1]),
+        "total_steps": len(prices),
+    }
 
-# ======================================================================
+# ==============================================================================
 # DEMO 8: Generative AI (Diffusion Model)
-# ======================================================================
-def demo_diffusion(output_dir, quick_mode=False):
-    print_header("DEMO 8: Generative AI (Diffusion Model)", "🌌")
+# ==============================================================================
+def demo_8_diffusion(output_dir: Path, quick_mode: bool = False) -> Dict:
+    """Demo 8: Demonstrate synthetic market data generation."""
+    print_header(8, "Generative AI (Diffusion Model)", "🌌")
     print("Demonstrating synthetic market data generation (without full training).")
     
     try:
         import torch
         from generative_ai.market_diffusion import MarketDiffusionModel
     except ImportError as e:
-        print(f"  ⚠️  Skipping: {e}")
-        return
+        print_warning(f"Skipping: {e}")
+        return {"status": "skipped", "reason": str(e)}
     
     # Use a randomly initialized model for demonstration
-    # (In production, you'd load a trained model)
     print("\n  ⚠️  Using UNTRAINED model for demonstration.")
     print("     In production, load a trained model from market_diffusion_model.pth")
     
-    model = MarketDiffusionModel(seq_len=20, base_dim=32, timesteps=50 if quick_mode else 100)
+    timesteps = 20 if quick_mode else 50
+    model = MarketDiffusionModel(seq_len=20, base_dim=32, timesteps=timesteps)
     model.eval()
     
     # Generate synthetic trajectories
-    n_samples = 100
+    n_samples = 50 if quick_mode else 100
     print(f"\n  🎨 Generating {n_samples} synthetic return trajectories...")
     
     start = time.perf_counter()
@@ -697,7 +888,7 @@ def demo_diffusion(output_dir, quick_mode=False):
     axes[0, 1].legend()
     axes[0, 1].grid(True, alpha=0.3)
     
-    # Plot 3: Volatility clustering (autocorrelation of squared returns)
+    # Plot 3: Volatility clustering
     squared_returns = trajectories ** 2
     mean_vol_path = np.mean(squared_returns, axis=0)
     axes[1, 0].plot(mean_vol_path, 'b-', linewidth=2)
@@ -715,31 +906,179 @@ def demo_diffusion(output_dir, quick_mode=False):
     plt.colorbar(im, ax=axes[1, 1], label="Normalized Return")
     
     plt.tight_layout()
-    plt.savefig(os.path.join(output_dir, "08_diffusion.png"), dpi=150, bbox_inches='tight')
+    plt.savefig(output_dir / "08_diffusion.png", dpi=150, bbox_inches='tight')
     plt.close()
-    print(f"\n  ✅ Saved: 08_diffusion.png")
+    print_success("Saved: 08_diffusion.png")
+    
+    return {
+        "num_trajectories": n_samples,
+        "generation_time_ms": elapsed,
+        "mean_return": float(np.mean(final_returns)),
+        "std_return": float(np.std(final_returns)),
+    }
 
-# ======================================================================
+# ==============================================================================
+# DEMO 9: Live Market Pipeline
+# ==============================================================================
+def demo_9_live_pipeline(output_dir: Path) -> Dict:
+    """Demo 9: Demonstrate live market data pipeline."""
+    print_header(9, "Live Market Pipeline", "📡")
+    print("Demonstrating the thread-safe live market data engine.")
+    
+    try:
+        from live_pipeline.live_engine import live_engine
+    except ImportError as e:
+        print_warning(f"Skipping: {e}")
+        return {"status": "skipped", "reason": str(e)}
+    
+    print_subheader("Engine Configuration")
+    state = live_engine.get_state()
+    print_metric("Ticker", state.get('ticker', 'N/A'))
+    print_metric("Status", state.get('status', 'Unknown'))
+    
+    # Wait for initial data (up to 10 seconds)
+    print("\n  🔄 Waiting for live data (up to 10 seconds)...")
+    for _ in range(20):
+        state = live_engine.get_state()
+        if state.get('last_price', 0) > 0:
+            break
+        time.sleep(0.5)
+    
+    state = live_engine.get_state()
+    
+    print_subheader("Live Market Data")
+    if state.get('last_price', 0) > 0:
+        print_metric("Last Price", f"${state['last_price']:.2f}")
+        print_metric("Realized Volatility", f"{state.get('realized_vol', 0)*100:.2f}", " %")
+        print_metric("Last Update", state.get('last_update', 'Unknown'))
+        print_metric("Status", state.get('status', 'Unknown'))
+        
+        # Visualization
+        fig, ax = plt.subplots(figsize=(10, 4))
+        
+        categories = ['Last Price ($)', 'Realized Vol (%)']
+        values = [state['last_price'], state.get('realized_vol', 0) * 100]
+        colors = [COLORS['primary'], COLORS['secondary']]
+        
+        bars = ax.bar(categories, values, color=colors, alpha=0.7, edgecolor='black')
+        ax.set_title(f"Live Market Data: {state.get('ticker', 'Unknown')}")
+        ax.grid(True, alpha=0.3, axis='y')
+        
+        for bar, value in zip(bars, values):
+            ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() * 1.02,
+                    f'{value:.2f}', ha='center', va='bottom', fontweight='bold')
+        
+        plt.tight_layout()
+        plt.savefig(output_dir / "09_live_pipeline.png", dpi=150, bbox_inches='tight')
+        plt.close()
+        print_success("Saved: 09_live_pipeline.png")
+        
+        return {
+            "last_price": state['last_price'],
+            "realized_vol": state.get('realized_vol', 0),
+            "status": state.get('status', 'Unknown'),
+        }
+    else:
+        print_warning("No live data available (network issue or market closed)")
+        return {
+            "status": "no_data",
+            "message": state.get('status', 'Unknown'),
+        }
+
+# ==============================================================================
+# DEMO 10: API Health Check
+# ==============================================================================
+def demo_10_api_health(output_dir: Path) -> Dict:
+    """Demo 10: Check API health (if running)."""
+    print_header(10, "API Health Check", "🚀")
+    print("Checking the FastAPI backend health (if running).")
+    
+    try:
+        import requests
+    except ImportError:
+        print_warning("requests library not available")
+        return {"status": "skipped", "reason": "requests not installed"}
+    
+    endpoints = [
+        ("Health Check", "http://localhost:8000/"),
+        ("Live Status", "http://localhost:8000/live_status"),
+        ("Cache Stats", "http://localhost:8000/cache/stats"),
+        ("API Docs", "http://localhost:8000/docs"),
+    ]
+    
+    print_subheader("Endpoint Status")
+    results = {}
+    
+    for name, url in endpoints:
+        try:
+            start = time.perf_counter()
+            response = requests.get(url, timeout=2)
+            elapsed = (time.perf_counter() - start) * 1000
+            
+            if response.status_code == 200:
+                print(f"  ✅ {name:<20} HTTP {response.status_code} ({elapsed:.1f} ms)")
+                results[name] = {
+                    "status": "ok",
+                    "http_code": response.status_code,
+                    "response_time_ms": elapsed,
+                }
+            else:
+                print(f"  ⚠️  {name:<20} HTTP {response.status_code}")
+                results[name] = {
+                    "status": "error",
+                    "http_code": response.status_code,
+                }
+        except requests.exceptions.ConnectionError:
+            print(f"  ❌ {name:<20} Connection refused")
+            results[name] = {"status": "unreachable"}
+            break  # No point checking more endpoints
+        except Exception as e:
+            print(f"  ❌ {name:<20} {str(e)[:40]}")
+            results[name] = {"status": "error", "message": str(e)}
+    
+    if not results:
+        print("\n  💡 To start the API, run: make backend")
+        print("     Then visit: http://localhost:8000/docs")
+    
+    return results
+
+# ==============================================================================
 # FINAL SUMMARY REPORT
-# ======================================================================
-def print_final_summary(output_dir, start_time):
-    print_header("DEMONSTRATION COMPLETE!", "🎉")
+# ==============================================================================
+def generate_summary_report(
+    output_dir: Path,
+    demo_results: Dict,
+    demo_times: Dict,
+    total_time: float,
+    skipped_demos: List[int]
+) -> None:
+    """Generate a comprehensive summary report."""
+    print_header(0, "DEMONSTRATION COMPLETE!", "🎉")
     
-    total_time = time.perf_counter() - start_time
-    
+    # Console summary
     print(f"""
   📂 All outputs saved to: {output_dir}
   
-  📊 Generated Files:
-     • 01_classical_mdp.png        - MDP pricing & exercise boundary
-     • 02_benchmarks.png           - Benchmark comparison chart
-     • 03_greeks.png               - Greeks visualization
-     • 04_calibration.png          - Implied volatility calibration
-     • 05_rl_environment.png       - Friction-aware RL environment
-     • 06_transformer.png          - Path-dependent Transformer input
-     • 07_pomdp.png                - Hidden Markov Model regime
-     • 08_diffusion.png            - Generative AI trajectories
-  
+  📊 Generated Files:""")
+    
+    for i in range(1, 11):
+        if i in skipped_demos:
+            continue
+        filename = f"{i:02d}_{['classical_mdp', 'benchmarks', 'greeks', 'calibration', 
+                                'rl_environment', 'transformer', 'pomdp', 'diffusion',
+                                'live_pipeline', 'api_health'][i-1]}.png"
+        filepath = output_dir / filename
+        if filepath.exists():
+            print(f"     • {filename}")
+    
+    print(f"""
+  ⏱️  Timing Summary:""")
+    
+    for demo_num, elapsed in demo_times.items():
+        status = "✅" if demo_num not in skipped_demos else "⏭️"
+        print(f"     {status} Demo {demo_num}: {elapsed:.2f} seconds")
+    
+    print(f"""
   ⏱️  Total Demo Time: {total_time:.2f} seconds
   
   🚀 Next Steps:
@@ -754,22 +1093,45 @@ def print_final_summary(output_dir, start_time):
   
   🌟 Thank you for exploring the American Options AI Lab!
 """)
+    
+    # Save JSON report
+    report = {
+        "version": VERSION,
+        "timestamp": datetime.now().isoformat(),
+        "total_time_seconds": total_time,
+        "demo_times": demo_times,
+        "skipped_demos": skipped_demos,
+        "results": demo_results,
+        "output_directory": str(output_dir),
+    }
+    
+    report_path = output_dir / "demo_report.json"
+    with open(report_path, 'w') as f:
+        json.dump(report, f, indent=2, default=str)
+    
+    print(f"  📄 JSON report saved to: {report_path}")
 
-# ======================================================================
+# ==============================================================================
 # MAIN ENTRY POINT
-# ======================================================================
+# ==============================================================================
 def main():
+    """Main entry point for the demonstration."""
     args = parse_args()
     
-    print("""
-╔════════════════════════════════════════════════════════════════════════════╗
-║                                                                            ║
-║         ️    AMERICAN OPTIONS AI LAB  MASTER DEMONSTRATION                ║
-║                                                                            ║
-║         A comprehensive tour through 8 pillars of quantitative AI          ║
-║                                                                            ║
-╚════════════════════════════════════════════════════════════════════════════╝
-    """)
+    # Handle --list flag
+    if args.list:
+        print("\nAvailable Demonstrations:")
+        print("=" * 60)
+        for num, title in DEMOS.items():
+            print(f"  {num:>2}. {title}")
+        print("=" * 60)
+        return 0
+    
+    # Set logging level
+    if args.verbose:
+        logging.getLogger().setLevel(logging.DEBUG)
+    
+    print_banner()
     
     start_time = time.perf_counter()
     output_dir = setup_output_dir(args.output_dir)
@@ -777,44 +1139,68 @@ def main():
     print(f"📂 Output directory: {output_dir}")
     if args.quick:
         print("⚡ Quick mode enabled (reduced episode counts)")
+    if args.skip:
+        print(f"⏭️  Skipping demos: {args.skip}")
+    
+    # Results storage
+    demo_results = {}
+    demo_times = {}
+    mdp_result = None
+    
+    # Demo execution map
+    demos_to_run = [
+        (1, lambda: demo_1_classical_mdp(output_dir)),
+        (2, lambda: demo_2_benchmarks(output_dir)),
+        (3, lambda: demo_3_greeks(output_dir, mdp_result)),
+        (4, lambda: demo_4_calibration(output_dir)),
+        (5, lambda: demo_5_rl_environment(output_dir, args.quick)),
+        (6, lambda: demo_6_transformer(output_dir)),
+        (7, lambda: demo_7_pomdp(output_dir)),
+        (8, lambda: demo_8_diffusion(output_dir, args.quick)),
+        (9, lambda: demo_9_live_pipeline(output_dir)),
+        (10, lambda: demo_10_api_health(output_dir)),
+    ]
     
     try:
-        # Demo 1: Classical MDP
-        mdp_result = demo_classical_mdp(output_dir)
+        for demo_num, demo_func in demos_to_run:
+            if demo_num in args.skip:
+                print(f"\n⏭️  Skipping Demo {demo_num}: {DEMOS[demo_num]}")
+                continue
+            
+            demo_start = time.perf_counter()
+            
+            try:
+                result = demo_func()
+                demo_results[demo_num] = result
+            except KeyboardInterrupt:
+                print("\n\n⚠️  Demo interrupted by user.")
+                break
+            except Exception as e:
+                print_error(f"Demo {demo_num} failed: {e}")
+                if args.verbose:
+                    import traceback
+                    traceback.print_exc()
+                demo_results[demo_num] = {"status": "error", "error": str(e)}
+            
+            demo_times[demo_num] = time.perf_counter() - demo_start
         
-        # Demo 2: Benchmarks
-        demo_benchmarks(output_dir)
+        # Generate summary
+        total_time = time.perf_counter() - start_time
+        generate_summary_report(
+            output_dir, demo_results, demo_times, total_time, args.skip
+        )
         
-        # Demo 3: Greeks
-        demo_greeks(output_dir, mdp_result)
-        
-        # Demo 4: Calibration
-        demo_calibration(output_dir)
-        
-        # Demo 5: RL Environment
-        demo_rl_environment(output_dir, args.quick)
-        
-        # Demo 6: Transformer
-        demo_transformer(output_dir)
-        
-        # Demo 7: POMDP
-        demo_pomdp(output_dir)
-        
-        # Demo 8: Diffusion
-        demo_diffusion(output_dir, args.quick)
-        
-        # Final summary
-        print_final_summary(output_dir, start_time)
+        return 0
         
     except KeyboardInterrupt:
         print("\n\n⚠️  Demo interrupted by user.")
-        sys.exit(1)
+        return 1
     except Exception as e:
-        print(f"\n\n❌ Error during demo: {e}")
+        print_error(f"Fatal error: {e}")
         import traceback
         traceback.print_exc()
-        sys.exit(1)
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
