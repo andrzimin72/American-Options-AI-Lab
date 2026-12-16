@@ -1,0 +1,310 @@
+================================================================================
+AMERICAN OPTION AI LAB - PROJECT STRUCTURE
+================================================================================
+A comprehensive quantitative research platform spanning classical stochastic 
+control, deep reinforcement learning, generative AI, multi-agent systems, 
+and full-stack deployment.
+
+Author: Andre Zimin
+Version: 4.0.0
+Last Updated: December 2026
+================================================================================
+
+
+📦 ROOT DIRECTORY
+================================================================================
+├── README.md                           # 📖 Master documentation & portfolio showcase
+├── project-structure.txt               # 🗺️ This file - the master map
+├── setup.py                            # 📦 Package installation configuration
+├── requirements.txt                    # 📋 All dependencies (NumPy, PyTorch, SB3, etc.)
+├── .gitignore                          # 🚫 Git ignore rules
+├── LICENSE                             # ⚖️ Open-source license
+│
+├── tests/                              # 🧪 Automated validation suite
+├── __init__.py
+├── conftest.py                         # 🔧 Shared fixtures (params, tolerances)
+├── test_mdp_pricers.py                 # 🧮 Mathematical validation (CRITICAL)
+├── test_environments.py                # 🏦 RL environment tests
+├── test_api.py                         # 🚀 FastAPI endpoint tests
+├── test_live_engine.py                 # 📡 Live pipeline tests
+├── run_all_tests.py                    # 🎯 Master test runner
+└── pytest.ini (at root)                # ⚙️ Pytest configuration
+
+│
+└── outputs/                            # 📊 Generated artifacts (auto-populated)
+    ├── mdp_exercise_boundary.png
+    ├── rl_friction_boundary.png
+    ├── rl_vs_mdp_benchmark.png
+    ├── transformer_attention_interpretability.png
+    └── results_*.csv
+
+
+================================================================================
+🧮 PILLAR 1: traditional_mdp/ - Classical Quantitative Finance
+================================================================================
+The mathematical foundation. Contains the corrected, vectorized MDP solvers 
+and ground-truth benchmarks used to validate all AI models.
+
+traditional_mdp/
+├── __init__.py                         # Package exports
+├── pricers.py                          # 🧮 Core MDP Engines
+│   ├── american_option_mdp()           #   1D Constant Vol (Reflecting Boundaries)
+│   └── american_option_mdp_stoch_vol() #   2D Heston (cKDTree + Sparse Matrices)
+│
+├── utils.py                            # 📊 Analytics & I/O
+│   ├── compute_greeks_mdp()            #   Bump & Reprice (Delta, Gamma, Theta)
+│   ├── calibrate_implied_volatility()  #   Bulletproof IV calibration (Brentq + fallback)
+│   ├── plot_exercise_boundary()        #   Early exercise boundary visualization
+│   ├── plot_value_function()           #   Value surface V(S,t)
+│   ├── plot_policy_map()               #   Optimal policy heatmap
+│   └── save_results_to_csv()           #   Timestamped CSV export
+│
+└── benchmarks.py                       # 🎯 Ground-Truth Reference Models
+    ├── binomial_american()             #   Cox-Ross-Rubinstein (Exact truth)
+    ├── trinomial_american()            #   Vectorized trinomial tree
+    └── lsm_american()                  #   Longstaff-Schwartz Monte Carlo
+
+
+================================================================================
+🧠 PILLAR 2: deep_rl_standard/ - Deep RL & Market Frictions (Avenue 1)
+================================================================================
+The friction-aware RL agent. Bridges classical finance with modern AI by 
+accounting for real-world trading costs that break theoretical models.
+
+deep_rl_standard/
+├── __init__.py
+├── option_env.py                       # 🏦 Friction-Aware Gymnasium Environment
+│   ├── AmericanOptionEnv               #   GBM + Heston stochastic volatility
+│   ├── _apply_frictions()              #   Transaction costs + slippage + fixed fees
+│   └── Observation: [log_moneyness, time_frac, vol]
+│
+├── train_rl_agent.py                   # 🚀 PPO Training Pipeline
+│   ├── Financial discount: γ = exp(-r·dt)
+│   ├── Parallel vectorized training (4 envs)
+│   └── Learned exercise boundary extraction
+│
+└── benchmark_rl_agent.py               # ⚡ Speed & Accuracy Comparison
+    ├── RL vs MDP vs Binomial pricing
+    ├── Inference time measurement (ms)
+    └── Generalization across moneyness
+
+
+================================================================================
+🤖 PILLAR 3: deep_rl_transformer/ - NLP Bridge & Path-Dependency (Avenue 3)
+================================================================================
+Leverages Transformer architecture (from NLP/LLMs) to solve path-dependent 
+options. The AI autonomously discovers the concept of "running maximum" 
+through self-attention, without explicit programming.
+
+deep_rl_transformer/
+├── __init__.py
+├── lookback_env.py                     # 📜 Sequence-Based Environment
+│   ├── LookbackOptionEnv               #   American Lookback Put
+│   ├── Payoff = max(Historical_Max - Current_Price, 0)
+│   └── Observation: (window_size × features) sequence
+│
+├── transformer_extractor.py            # 🧠 Custom PyTorch Transformer
+│   ├── CustomTransformerBlock          #   Exposes attention weights for XAI
+│   ├── TransformerExtractor            #   SB3-compatible feature extractor
+│   ├── Positional Encoding             #   Time-awareness for sequences
+│   └── Self-Attention                  #   Learns to attend to historical max
+│
+├── train_transformer_agent.py          # 🎓 Training Pipeline
+│   └── PPO with Transformer backbone
+│
+└── visualize_attention.py              # 🔍 Explainable AI (XAI) Script
+    ├── Captures attention weights at exercise moment
+    └── Plots AI focus vs true historical maximum
+
+
+================================================================================
+🎭 PILLAR 4: deep_rl_pomdp/ - Regime-Switching (Avenue 5)
+================================================================================
+Partially Observable MDP. The market secretly switches between volatility 
+regimes (Hidden Markov Model). The Transformer infers the hidden state from 
+observed price sequences—demonstrating advanced probabilistic ML.
+
+deep_rl_pomdp/
+├── __init__.py
+├── regime_switching_env.py             # 🕵️ HMM Environment
+│   ├── RegimeSwitchingEnv              #   Hidden volatility states
+│   ├── Transition matrix (regime persistence)
+│   └── Observation: sequence of log-returns (NO direct vol observation)
+│
+└── train_pomdp_agent.py                # 🎯 POMDP Training Pipeline
+    ├── Reuses Transformer from Pillar 3
+    ├── Regime detection evaluation
+    └── Demonstrates volatility clustering awareness
+
+
+================================================================================
+🌌 PILLAR 5: generative_ai/ - Synthetic Market Data (Avenue A)
+================================================================================
+Solves the "sim-to-real gap" by training a Diffusion Model on real historical 
+data. Includes the critical measure correction (Physical P → Risk-Neutral Q) 
+that bridges generative AI with stochastic calculus.
+
+generative_ai/
+├── __init__.py
+├── market_diffusion.py                 # 🎨 1D Time-Series DDPM
+│   ├── MarketUNet                      #   Lightweight 1D UNet architecture
+│   ├── TimeEmbedding                   #   Sinusoidal time embeddings
+│   ├── ConvBlock                       #   Residual convolution blocks
+│   └── MarketDiffusionModel            #   Forward + reverse diffusion process
+│
+├── train_diffusion.py                  # 📡 Training on Real Data
+│   ├── yfinance data fetch (BTC-USD, SPY, etc.)
+│   ├── Sliding window creation
+│   └── Saves model + return statistics
+│
+└── diffusion_env.py                    # 🌊 Diffusion-Driven RL Environment
+    ├── DiffusionOptionEnv              #   Generates realistic trajectories
+    ├── Measure Correction (P → Q)      #   Strips physical drift, applies r
+    └── Realized vol estimation from trajectory
+
+
+================================================================================
+🏟️ PILLAR 6: marl_market_making/ - Multi-Agent Trading (Avenue B)
+================================================================================
+Transitions from pricing to execution. Adversarial market making where the 
+Market Maker learns to defend against toxic flow from an Informed Trader. 
+Demonstrates mastery of market microstructure.
+
+marl_market_making/
+├── __init__.py
+├── adversarial_mm_env.py               # ⚔️ PettingZoo Parallel Environment
+│   ├── AdversarialMarketMakingEnv      #   Zero-sum game
+│   ├── Agent 1: Market Maker           #   Posts bid/ask quotes
+│   ├── Agent 2: Informed Trader        #   Exploits adverse selection
+│   └── Hidden signal → price jumps
+│
+└── train_marl_agents.py                # 🎮 Self-Play Training (IPPO)
+    ├── Independent PPO for both agents
+    ├── SuperSuit vectorization
+    └── Defensive spread widening evaluation
+
+
+================================================================================
+📡 PILLAR 7: live_pipeline/ - Real-Time Market Data (Avenue C)
+================================================================================
+Production-grade background worker that fetches live market data and 
+dynamically calibrates volatility parameters without blocking the API.
+
+live_pipeline/
+├── __init__.py
+└── live_engine.py                      # 🔄 Thread-Safe Singleton Engine
+    ├── LiveMarketEngine                #   Background daemon thread
+    ├── yfinance 5-min candle fetch
+    ├── Realized volatility calculation
+    └── Thread-safe state dictionary
+
+
+================================================================================
+🎨 PILLAR 8: dashboard/ - Full-Stack Web Application (Avenue 4)
+================================================================================
+Interactive web dashboard comparing all models in real-time. Demonstrates 
+full-stack engineering: FastAPI backend + Streamlit frontend + Plotly charts.
+
+dashboard/
+├── backend/
+│   └── api.py                          # 🚀 FastAPI Server
+│       ├── /price endpoint             #   Universal pricing (MDP/RL/Transformer)
+│       ├── /live_status endpoint       #   Real-time market data
+│       ├── Model loading at startup    #   Lightning-fast inference
+│       └── CORS middleware
+│
+└── frontend/
+    └── app.py                          # 🎨 Streamlit UI
+        ├── Sidebar: parameter sliders
+        ├── Sidebar: model selector (multi-select)
+        ├── Sidebar: live data sync button
+        ├── Comparison table (price, Greeks, speed)
+        ├── Plotly: boundary overlay
+        ├── Plotly: price bar chart
+        └── Key insights panel
+
+================================================================================
+DEPENDENCIES (requirements.txt)
+================================================================================
+# Core Quantitative Finance
+numpy>=1.24.0
+scipy>=1.10.0
+pandas>=2.0.0
+pymdptoolbox>=4.0
+
+# Deep Reinforcement Learning
+gymnasium>=0.29.0
+stable-baselines3>=2.1.0
+pettingzoo>=1.24.0
+supersuit>=3.9.0
+
+# Deep Learning
+torch>=2.0.0
+
+# Generative AI & Data
+yfinance>=0.2.30
+
+# Web Dashboard
+fastapi>=0.104.0
+uvicorn>=0.24.0
+pydantic>=2.5.0
+streamlit>=1.28.0
+plotly>=5.18.0
+requests>=2.31.0
+
+# Visualization & Testing
+matplotlib>=3.7.0
+pytest>=7.4.0
+
+================================================================================
+QUICK START GUIDE
+================================================================================
+1. Install dependencies:
+   pip install -r requirements.txt
+   pip install -e .
+
+2. Run classical benchmarks:
+   pytest tests/ -v
+
+3. Train Deep RL agent (friction-aware):
+   python deep_rl_standard/train_rl_agent.py
+
+4. Train Transformer agent (path-dependent):
+   python deep_rl_transformer/train_transformer_agent.py
+
+5. Visualize Transformer attention (XAI):
+   python deep_rl_transformer/visualize_attention.py
+
+6. Train POMDP agent (regime-switching):
+   python deep_rl_pomdp/train_pomdp_agent.py
+
+7. Train Diffusion model on real data:
+   python generative_ai/train_diffusion.py
+
+8. Train MARL market makers:
+   python marl_market_making/train_marl_agents.py
+
+9. Launch the full-stack dashboard:
+   # Terminal 1:
+   cd dashboard/backend && uvicorn api:app --reload --port 8000
+   # Terminal 2:
+   cd dashboard/frontend && streamlit run app.py
+
+================================================================================
+PORTFOLIO VALUE
+================================================================================
+This project demonstrates mastery across the entire quantitative AI spectrum:
+
+✓ Classical Stochastic Calculus (MDP, Heston, Binomial Trees)
+✓ Deep Reinforcement Learning (PPO, Market Frictions)
+✓ NLP Architecture in Finance (Transformers, Self-Attention, XAI)
+✓ Probabilistic ML (POMDP, Hidden Markov Models)
+✓ Generative AI (Diffusion Models, Measure Correction)
+✓ Multi-Agent Systems (Adversarial Market Making)
+✓ Full-Stack Engineering (FastAPI, Streamlit, Background Threads)
+✓ Production-Grade Software (Error handling, type hints, testing)
+
+This is a comprehensive quantitative research laboratory 
+that rivals the internal tools of top-tier hedge funds.
+
+================================================================================

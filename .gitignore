@@ -1,0 +1,70 @@
+# ==============================================================================
+# AMERICAN OPTION AI LAB - GITIGNORE
+# ==============================================================================
+
+# --- Python Bytecode & Cache ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# --- Virtual Environments ---
+venv/
+ENV/
+env/
+.venv/
+
+# --- IDEs & Editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Jupyter Notebooks ---
+.ipynb_checkpoints/
+*.ipynb
+
+# ==============================================================================
+# PROJECT SPECIFIC: TRAINED MODELS & WEIGHTS
+# (These files are massive and should NEVER be pushed to GitHub)
+# ==============================================================================
+*.zip                 # Stable-Baselines3 PPO models
+*.pth                 # PyTorch Diffusion models
+*.pt                  # PyTorch checkpoints
+*.onnx                # ONNX exported models
+return_stats.npy      # Diffusion model statistics
+
+# ==============================================================================
+# PROJECT SPECIFIC: GENERATED OUTPUTS & DATA
+# (Keep the repository clean of generated artifacts)
+# ==============================================================================
+outputs/
+*.csv                 # Generated pricing results
+*.png                 # Generated plots and boundaries
+*.jpg
+*.jpeg
+
+# --- OS Specific ---
+.DS_Store
+Thumbs.db
+
+# --- Environment Variables & Secrets ---
+.env
+.env.local
