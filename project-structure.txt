@@ -1,12 +1,12 @@
 ================================================================================
-AMERICAN OPTION AI LAB - PROJECT STRUCTURE
+AMERICAN OPTIONS AI LAB - PROJECT STRUCTURE
 ================================================================================
 A comprehensive quantitative research platform spanning classical stochastic 
 control, deep reinforcement learning, generative AI, multi-agent systems, 
 and full-stack deployment.
 
 Author: Andre Zimin
-Version: 4.0.0
+Version: 5.2.0
 Last Updated: December 2026
 ================================================================================
 
@@ -14,29 +14,69 @@ Last Updated: December 2026
 📦 ROOT DIRECTORY
 ================================================================================
 ├── README.md                           # 📖 Master documentation & portfolio showcase
+├── ARCHITECTURE.md                     # 🏛️ C4 Model diagrams (Mermaid)
+├── WHITEPAPER.md                       # 📄 Technical paper (30 pages)
+├── RUNBOOK.md                          # 📘 Operations guide (25 pages)
+├── USER_GUIDE.md                       # 📙 End-user instructions (12 pages)
 ├── project-structure.txt               # 🗺️ This file - the master map
 ├── setup.py                            # 📦 Package installation configuration
-├── requirements.txt                    # 📋 All dependencies (NumPy, PyTorch, SB3, etc.)
+├── requirements.txt                    # 📋 All dependencies
+├── .env                                # 🔐 Environment variables (gitignored)
+├── .env.example                        # 🔐 Environment template
+├── .env.docker                         # 🔐 Docker-specific variables
 ├── .gitignore                          # 🚫 Git ignore rules
-├── LICENSE                             # ⚖️ Open-source license
+├── LICENSE                             # ⚖️ MIT License
+├── Makefile                            # 🛠️ 30+ automation commands
+├── demo.py                             # 🎬 Single-command demonstration
+├── docker-compose.yml                  # 🐳 Production orchestration
+├── docker-compose.override.yml         # 🔧 Development overrides
+├── Dockerfile                          # 📦 Multi-stage build (prod/train/dev)
 │
 ├── tests/                              # 🧪 Automated validation suite
-├── __init__.py
-├── conftest.py                         # 🔧 Shared fixtures (params, tolerances)
-├── test_mdp_pricers.py                 # 🧮 Mathematical validation (CRITICAL)
-├── test_environments.py                # 🏦 RL environment tests
-├── test_api.py                         # 🚀 FastAPI endpoint tests
-├── test_live_engine.py                 # 📡 Live pipeline tests
-├── run_all_tests.py                    # 🎯 Master test runner
-└── pytest.ini (at root)                # ⚙️ Pytest configuration
-
+│   ├── __init__.py
+│   ├── conftest.py                     # Shared fixtures
+│   ├── test_mdp_pricers.py             # Mathematical validation (10 tests)
+│   ├── test_environments.py            # RL environment tests (8 tests)
+│   ├── test_api.py                     # FastAPI endpoint tests (7 tests)
+│   ├── test_live_engine.py             # Live pipeline tests (5 tests)
+│   ├── run_all_tests.py                # Master test runner
+│   └── pytest.ini                      # Pytest configuration
 │
-└── outputs/                            # 📊 Generated artifacts (auto-populated)
-    ├── mdp_exercise_boundary.png
-    ├── rl_friction_boundary.png
-    ├── rl_vs_mdp_benchmark.png
-    ├── transformer_attention_interpretability.png
-    └── results_*.csv
+├── monitoring/                         # 📊 Observability scripts
+│   └── health_check.sh                 # Automated health monitoring
+│
+├── docker/                             # 🐳 Docker configuration files
+│   ├── nginx/
+│   │   ├── nginx.conf                  # Load balancer config
+│   │   ├── conf.d/                     # Additional configs
+│   │   └── ssl/                        # SSL certificates
+│   ├── prometheus/
+│   │   ├── prometheus.yml              # Metrics collection
+│   │   └── alert_rules.yml             # Alert definitions
+│   ├── grafana/
+│   │   ├── provisioning/
+│   │   │   ├── datasources/
+│   │   │   │   └── prometheus.yml
+│   │   │   └── dashboards/
+│   │   │       └── dashboards.yml
+│   │   └── dashboards/
+│   │       └── ai-lab-overview.json    # Main dashboard
+│   └── alertmanager/
+│       └── alertmanager.yml            # Alert routing
+│
+├── outputs/                            # 📊 Generated artifacts (auto-populated)
+│   ├── mdp_exercise_boundary.png
+│   ├── rl_friction_boundary.png
+│   ├── rl_vs_mdp_benchmark.png
+│   ├── transformer_attention_interpretability.png
+│   └── results_*.csv
+│
+└── models/                             # 🧠 Trained model weights (gitignored)
+    ├── ppo_american_option_heston_frictions.zip
+    ├── ppo_lookback_transformer.zip
+    ├── ppo_pomdp_regime_switching.zip
+    ├── market_diffusion_model.pth
+    └── return_stats.npy
 
 
 ================================================================================
@@ -53,7 +93,7 @@ traditional_mdp/
 │
 ├── utils.py                            # 📊 Analytics & I/O
 │   ├── compute_greeks_mdp()            #   Bump & Reprice (Delta, Gamma, Theta)
-│   ├── calibrate_implied_volatility()  #   Bulletproof IV calibration (Brentq + fallback)
+│   ├── calibrate_implied_volatility()  #   Bulletproof IV calibration
 │   ├── plot_exercise_boundary()        #   Early exercise boundary visualization
 │   ├── plot_value_function()           #   Value surface V(S,t)
 │   ├── plot_policy_map()               #   Optimal policy heatmap
@@ -207,13 +247,19 @@ full-stack engineering: FastAPI backend + Streamlit frontend + Plotly charts.
 
 dashboard/
 ├── backend/
+│   ├── __init__.py
 │   └── api.py                          # 🚀 FastAPI Server
 │       ├── /price endpoint             #   Universal pricing (MDP/RL/Transformer)
 │       ├── /live_status endpoint       #   Real-time market data
+│       ├── /metrics endpoint           #   Prometheus metrics
+│       ├── /cache/stats endpoint       #   Redis cache statistics
 │       ├── Model loading at startup    #   Lightning-fast inference
+│       ├── Redis caching               #   Sub-millisecond responses
+│       ├── Prometheus instrumentation  #   Custom metrics
 │       └── CORS middleware
 │
 └── frontend/
+    ├── __init__.py
     └── app.py                          # 🎨 Streamlit UI
         ├── Sidebar: parameter sliders
         ├── Sidebar: model selector (multi-select)
@@ -222,6 +268,7 @@ dashboard/
         ├── Plotly: boundary overlay
         ├── Plotly: price bar chart
         └── Key insights panel
+
 
 ================================================================================
 DEPENDENCIES (requirements.txt)
@@ -252,9 +299,15 @@ streamlit>=1.28.0
 plotly>=5.18.0
 requests>=2.31.0
 
+# Monitoring & Observability
+prometheus-client>=0.19.0
+prometheus-fastapi-instrumentator>=6.1.0
+redis>=5.0.0
+
 # Visualization & Testing
 matplotlib>=3.7.0
 pytest>=7.4.0
+
 
 ================================================================================
 QUICK START GUIDE
@@ -290,6 +343,62 @@ QUICK START GUIDE
    # Terminal 2:
    cd dashboard/frontend && streamlit run app.py
 
+10. Or use Docker Compose for production:
+    docker-compose up -d
+
+
+================================================================================
+PROJECT JOURNEY SUMMARY
+================================================================================
+This project evolved through 8 major phases:
+
+Phase 1: Root Cause Analysis
+  → Fixed 3 critical mathematical bugs in the original MDP implementation
+  → Corrected 2D stochastic volatility probabilities (Bivariate Normal)
+  → Fixed absorbing boundary conditions (Reflecting boundaries)
+  → Fixed trinomial benchmark syntax errors
+
+Phase 2: Alignment & Validation
+  → Implemented "Bump & Reprice" Greeks (avoids kink inaccuracies)
+  → Built bulletproof implied volatility calibration
+  → Consolidated overlapping utility functions
+
+Phase 3: Performance Modernization
+  → Vectorized 2D grid construction (zero Python loops)
+  → Implemented cKDTree for O(N log N) spatial indexing
+  → Manual 2D Gaussian PDF (bypasses slow scipy.stats)
+  → One-shot COO sparse matrix construction
+
+Phase 4: Deep Reinforcement Learning
+  → Custom Gymnasium environment (GBM + Heston)
+  → PPO agent with financial discount factor γ = exp(-r·dt)
+  → Parallel vectorized training
+
+Phase 5: Real-World Frictions (Deep Hedging)
+  → Transaction costs, slippage, fixed fees
+  → AI learns to delay exercise to cover costs
+
+Phase 6: NLP Bridge (Transformers)
+  → Custom Transformer extractor for sequential data
+  → Path-dependent Lookback option pricing
+  → Explainable AI via attention weight visualization
+
+Phase 7: Advanced AI Techniques
+  → POMDP with Hidden Markov Model (regime-switching)
+  → Diffusion Models for synthetic market data
+  → Measure correction (Physical P → Risk-Neutral Q)
+  → Multi-Agent RL for adversarial market making
+
+Phase 8: Production Deployment
+  → FastAPI backend with live market data
+  → Streamlit interactive dashboard
+  → Thread-safe background calibration engine
+  → Redis caching for sub-millisecond responses
+  → Prometheus + Grafana monitoring
+  → Docker Compose orchestration
+  → Nginx load balancing
+
+
 ================================================================================
 PORTFOLIO VALUE
 ================================================================================
@@ -303,8 +412,11 @@ This project demonstrates mastery across the entire quantitative AI spectrum:
 ✓ Multi-Agent Systems (Adversarial Market Making)
 ✓ Full-Stack Engineering (FastAPI, Streamlit, Background Threads)
 ✓ Production-Grade Software (Error handling, type hints, testing)
+✓ Observability (Prometheus, Grafana, Alertmanager)
+✓ Containerization (Docker, Docker Compose, Multi-stage builds)
+✓ Load Balancing (Nginx, Horizontal scaling)
+✓ Distributed Caching (Redis)
 
-This is a comprehensive quantitative research laboratory 
-that rivals the internal tools of top-tier hedge funds.
-
+================================================================================
+END OF PROJECT STRUCTURE
 ================================================================================
