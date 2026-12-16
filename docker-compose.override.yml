@@ -1,0 +1,53 @@
+# ==============================================================================
+# Development Overrides for docker-compose.yml
+# ==============================================================================
+# This file is automatically loaded alongside docker-compose.yml in dev mode.
+# It enables hot-reloading, debug logging, and development tools.
+# ==============================================================================
+
+version: '3.9'
+
+services:
+  # Development backends with auto-reload
+  backend-1:
+    command: >
+      uvicorn dashboard.backend.api:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --reload-dir /app/dashboard
+      --reload-dir /app/traditional_mdp
+      --log-level debug
+    environment:
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - ./:/app:rw
+      - models-data:/app/models
+      - logs-data:/app/logs
+
+  backend-2:
+    profiles: []  # Disable in dev mode (single instance is enough)
+
+  backend-3:
+    profiles: []  # Disable in dev mode
+
+  # Development frontend with auto-reload
+  frontend:
+    volumes:
+      - ./:/app:rw
+      - logs-data:/app/logs
+    command: >
+      streamlit run dashboard/frontend/app.py
+      --server.port 8501
+      --server.address 0.0.0.0
+      --server.headless true
+      --server.runOnSave true
+
+  # Enable Jupyter in dev mode
+  jupyter:
+    profiles: []  # Remove profile restriction in dev
+
+# Disable resource limits in development
+x-disable-limits: &disable-limits
+  deploy:
+    resources: {}
