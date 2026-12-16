@@ -1,0 +1,22 @@
+[Unit]
+Description=American Options AI Lab - Streamlit Frontend
+After=network.target ai-lab-backend@1.service
+
+[Service]
+Type=simple
+User=ailab
+WorkingDirectory=/opt/american_option_ai_lab
+Environment="PATH=/opt/american_option_ai_lab/venv/bin"
+
+ExecStart=/opt/american_option_ai_lab/venv/bin/streamlit \
+    run dashboard/frontend/app.py \
+    --server.port 8501 \
+    --server.headless true \
+    --server.enableCORS false \
+    --server.enableXsrfProtection false
+
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

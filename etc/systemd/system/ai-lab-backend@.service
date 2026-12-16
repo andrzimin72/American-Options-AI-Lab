@@ -1,1 +1,35 @@
+[Unit]
+Description=American Options AI Lab - FastAPI Backend (Instance %i)
+After=network.target redis-server.service
+Requires=redis-server.service
 
+[Service]
+Type=simple
+User=ailab
+WorkingDirectory=/opt/american_option_ai_lab
+Environment="PATH=/opt/american_option_ai_lab/venv/bin"
+Environment="SERVER_ID=backend-%i"
+Environment="REDIS_HOST=localhost"
+Environment="REDIS_PORT=6379"
+Environment="REDIS_PASSWORD=your_strong_redis_password_here"
+
+# Each instance runs on a different port
+ExecStart=/opt/american_option_ai_lab/venv/bin/uvicorn \
+    dashboard.backend.api:app \
+    --host 127.0.0.1 \
+    --port 800%i \
+    --workers 2 \
+    --log-level info
+
+Restart=always
+RestartSec=10
+
+# Resource limits
+LimitNOFILE=65536
+
+# Logging
+StandardOutput=append:/var/log/ai-lab/backend-%i.log
+StandardError=append:/var/log/ai-lab/backend-%i-error.log
+
+[Install]
+WantedBy=multi-user.target
