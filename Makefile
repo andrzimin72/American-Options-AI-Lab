@@ -2,13 +2,14 @@
 # AMERICAN OPTIONS AI LAB - MASTER MAKEFILE
 # ==============================================================================
 # A comprehensive automation script for the quantitative AI laboratory.
+# Version: 5.2.0
 #
 # Usage:
 #   make help          - Show all available commands
-#   make install       - Install all dependencies
+#   make setup         - Complete project setup
 #   make test          - Run the test suite
 #   make dashboard     - Start the web dashboard
-#   make train-all     - Train all models
+#   make docker-up     - Start Docker Compose stack
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -18,7 +19,7 @@ SHELL := /bin/bash
 PYTHON := python3
 PIP := pip
 PROJECT_NAME := american_option_ai_lab
-VERSION := 4.0.0
+VERSION := 5.2.0
 
 # Load environment variables from .env
 ifneq (,$(wildcard ./.env))
@@ -66,8 +67,14 @@ help: ## 📖 Show this help message
 	@echo "$(GREEN)🎨 DASHBOARD & DEPLOYMENT$(NC)"
 	@grep -E '^(dashboard|api|frontend|backend):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(BLUE)%-20s$(NC) %s\n", $$1, $$2}'
 	@echo ""
+	@echo "$(GREEN)🐳 DOCKER & CONTAINERS$(NC)"
+	@grep -E '^(docker-.*):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(BLUE)%-20s$(NC) %s\n", $$1, $$2}'
+	@echo ""
+	@echo "$(GREEN)📊 MONITORING & OBSERVABILITY$(NC)"
+	@grep -E '^(monitor|prometheus|grafana|alertmanager):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(BLUE)%-20s$(NC) %s\n", $$1, $$2}'
+	@echo ""
 	@echo "$(GREEN)🧹 MAINTENANCE$(NC)"
-	@grep -E '^(clean|logs|reset):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(BLUE)%-20s$(NC) %s\n", $$1, $$2}'
+	@grep -E '^(clean|logs|reset|backup|restore):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(BLUE)%-20s$(NC) %s\n", $$1, $$2}'
 	@echo ""
 
 # ==============================================================================
@@ -86,7 +93,7 @@ setup: venv install ## 🚀 Complete project setup (venv + dependencies)
 	@echo "$(GREEN)🎉 Project setup complete!$(NC)"
 	@echo "$(YELLOW)Next steps:$(NC)"
 	@echo "  1. Copy .env.example to .env: $(BLUE)cp .env.example .env$(NC)"
-	@echo "  2. Edit .env with your API keys"
+	@echo "  2. Edit .env with your API keys and passwords"
 	@echo "  3. Run tests: $(BLUE)make test$(NC)"
 	@echo "  4. Start dashboard: $(BLUE)make dashboard$(NC)"
 
@@ -133,6 +140,11 @@ test-envs: ## 🏦 Test RL environments only
 test-api: ## 🚀 Test FastAPI endpoints only
 	@echo "$(GREEN)🚀 Testing API endpoints...$(NC)"
 	pytest tests/test_api.py -v
+
+.PHONY: test-live
+test-live: ## 📡 Test live pipeline only
+	@echo "$(GREEN)📡 Testing live pipeline...$(NC)"
+	pytest tests/test_live_engine.py -v
 
 .PHONY: lint
 lint: ## 🔍 Run code linters (flake8, black, isort)
@@ -232,6 +244,87 @@ api-docs: ## 📖 Open FastAPI auto-generated documentation
 	@make backend
 
 # ==============================================================================
+# DOCKER & CONTAINERS
+# ==============================================================================
+.PHONY: docker-up
+docker-up: ## 🐳 Start Docker Compose stack (production)
+	@echo "$(GREEN)🐳 Starting Docker Compose stack...$(NC)"
+	docker-compose up -d
+	@echo "$(GREEN)✅ All services started!$(NC)"
+	@echo "$(YELLOW)Services:$(NC)"
+	@echo "  Backend:    http://localhost:$(or $(API_PORT),8000)"
+	@echo "  Frontend:   http://localhost:$(or $(STREAMLIT_PORT),8501)"
+	@echo "  Prometheus: http://localhost:$(or $(PROMETHEUS_PORT),9090)"
+	@echo "  Grafana:    http://localhost:$(or $(GRAFANA_PORT),3000)"
+
+.PHONY: docker-down
+docker-down: ## 🐳 Stop Docker Compose stack
+	@echo "$(GREEN)🐳 Stopping Docker Compose stack...$(NC)"
+	docker-compose down
+	@echo "$(GREEN)✅ All services stopped!$(NC)"
+
+.PHONY: docker-build
+docker-build: ## 🐳 Build Docker images
+	@echo "$(GREEN)🐳 Building Docker images...$(NC)"
+	docker-compose build
+	@echo "$(GREEN)✅ Images built!$(NC)"
+
+.PHONY: docker-logs
+docker-logs: ## 🐳 View Docker Compose logs
+	@echo "$(GREEN)🐳 Viewing logs...$(NC)"
+	docker-compose logs -f
+
+.PHONY: docker-ps
+docker-ps: ## 🐳 Show Docker Compose status
+	@echo "$(GREEN)🐳 Docker Compose status:$(NC)"
+	docker-compose ps
+
+.PHONY: docker-restart
+docker-restart: docker-down docker-up ## 🐳 Restart Docker Compose stack
+
+.PHONY: docker-clean
+docker-clean: ## 🐳 Remove Docker containers and volumes
+	@echo "$(YELLOW)🐳 Removing Docker containers and volumes...$(NC)"
+	docker-compose down -v
+	@echo "$(GREEN)✅ Clean complete!$(NC)"
+
+.PHONY: docker-dev
+docker-dev: ## 🐳 Start Docker Compose in development mode
+	@echo "$(GREEN)🐳 Starting Docker Compose (development mode)...$(NC)"
+	docker-compose -f docker-compose.yml -f docker-compose.override.yml up -d
+	@echo "$(GREEN)✅ Development stack started!$(NC)"
+
+# ==============================================================================
+# MONITORING & OBSERVABILITY
+# ==============================================================================
+.PHONY: monitor
+monitor: ## 📊 Start monitoring stack (Prometheus + Grafana)
+	@echo "$(GREEN)📊 Starting monitoring stack...$(NC)"
+	docker-compose up -d prometheus grafana alertmanager
+	@echo "$(GREEN)✅ Monitoring stack started!$(NC)"
+	@echo "$(YELLOW)Prometheus:    http://localhost:$(or $(PROMETHEUS_PORT),9090)$(NC)"
+	@echo "$(YELLOW)Grafana:       http://localhost:$(or $(GRAFANA_PORT),3000)$(NC)"
+	@echo "$(YELLOW)Alertmanager:  http://localhost:$(or $(ALERTMANAGER_PORT),9093)$(NC)"
+
+.PHONY: prometheus
+prometheus: ## 📊 Start Prometheus only
+	@echo "$(GREEN)📊 Starting Prometheus...$(NC)"
+	docker-compose up -d prometheus
+	@echo "$(YELLOW)Prometheus: http://localhost:$(or $(PROMETHEUS_PORT),9090)$(NC)"
+
+.PHONY: grafana
+grafana: ## 📊 Start Grafana only
+	@echo "$(GREEN)📊 Starting Grafana...$(NC)"
+	docker-compose up -d grafana
+	@echo "$(YELLOW)Grafana: http://localhost:$(or $(GRAFANA_PORT),3000)$(NC)"
+
+.PHONY: alertmanager
+alertmanager: ## 📊 Start Alertmanager only
+	@echo "$(GREEN)📊 Starting Alertmanager...$(NC)"
+	docker-compose up -d alertmanager
+	@echo "$(YELLOW)Alertmanager: http://localhost:$(or $(ALERTMANAGER_PORT),9093)$(NC)"
+
+# ==============================================================================
 # MAINTENANCE
 # ==============================================================================
 .PHONY: clean
@@ -265,6 +358,31 @@ reset: clean ## 🔄 Reset project to initial state
 	@echo "$(YELLOW)🔄 Resetting project...$(NC)"
 	@echo "$(GREEN)✅ Reset complete!$(NC)"
 
+.PHONY: backup
+backup: ## 💾 Backup models and configuration
+	@echo "$(GREEN)💾 Creating backup...$(NC)"
+	@mkdir -p backups
+	@DATE=$$(date +%Y%m%d_%H%M%S); \
+	tar -czf backups/backup-$$DATE.tar.gz \
+		$(MODELS_DIR)/*.zip \
+		$(MODELS_DIR)/*.pth \
+		$(MODELS_DIR)/*.npy \
+		.env \
+		requirements.txt \
+		2>/dev/null || true
+	@echo "$(GREEN)✅ Backup created in backups/$(NC)"
+
+.PHONY: restore
+restore: ## 💾 Restore from backup (usage: make restore BACKUP_FILE=backups/backup-20261216.tar.gz)
+	@echo "$(GREEN)💾 Restoring from backup...$(NC)"
+	@if [ -z "$(BACKUP_FILE)" ]; then \
+		echo "$(RED)❌ Error: Please specify BACKUP_FILE$(NC)"; \
+		echo "$(YELLOW)Usage: make restore BACKUP_FILE=backups/backup-20261216.tar.gz$(NC)"; \
+		exit 1; \
+	fi
+	tar -xzf $(BACKUP_FILE)
+	@echo "$(GREEN)✅ Restore complete!$(NC)"
+
 # ==============================================================================
 # UTILITIES
 # ==============================================================================
@@ -274,6 +392,18 @@ benchmark: ## ⚡ Run RL vs MDP benchmark comparison
 	@mkdir -p $(OUTPUTS_DIR)
 	$(PYTHON) deep_rl_standard/benchmark_rl_agent.py
 	@echo "$(GREEN)✅ Benchmarks complete! Check $(OUTPUTS_DIR)$(NC)"
+
+.PHONY: demo
+demo: ## 🎬 Run the master demonstration
+	@echo "$(GREEN)🎬 Running demonstration...$(NC)"
+	$(PYTHON) demo.py
+	@echo "$(GREEN)✅ Demo complete!$(NC)"
+
+.PHONY: demo-quick
+demo-quick: ## ⚡ Run quick demonstration
+	@echo "$(GREEN)⚡ Running quick demonstration...$(NC)"
+	$(PYTHON) demo.py --quick
+	@echo "$(GREEN)✅ Quick demo complete!$(NC)"
 
 .PHONY: example
 example: ## 📝 Run the example script
@@ -301,6 +431,8 @@ info: ## ℹ️ Show project information
 	@echo "  Live Ticker: $(or $(LIVE_TICKER),BTC-USD)"
 	@echo "  API Port:    $(or $(API_PORT),8000)"
 	@echo "  Frontend:    $(or $(STREAMLIT_PORT),8501)"
+	@echo "  Prometheus:  $(or $(PROMETHEUS_PORT),9090)"
+	@echo "  Grafana:     $(or $(GRAFANA_PORT),3000)"
 	@echo ""
 
 .PHONY: version
