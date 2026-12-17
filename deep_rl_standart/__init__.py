@@ -27,7 +27,7 @@ Example:
 """
 
 __version__ = "4.0.0"
-__author__ = "Sara"
+__author__ = "Andre Zimin"
 
 # Lazy import to avoid crashing if gymnasium is not installed
 try:
