@@ -25,7 +25,7 @@ Example:
 """
 
 __version__ = "4.0.0"
-__author__ = "Sara"
+__author__ = "Andre Zimin"
 
 try:
     from .live_engine import LiveMarketEngine, live_engine
