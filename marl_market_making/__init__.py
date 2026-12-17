@@ -31,7 +31,7 @@ Example:
 """
 
 __version__ = "4.0.0"
-__author__ = "Sara"
+__author__ = "Andre Zimin"
 
 try:
     from .adversarial_mm_env import AdversarialMarketMakingEnv
